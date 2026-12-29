@@ -2523,7 +2523,7 @@ bool CameraService::isCameraPrivacyEnabled(const String16& packageName, const st
         int callingPid, int callingUid) {
     if (!isAutomotiveDevice()) {
         return mSensorPrivacyPolicy->isCameraPrivacyEnabled()
-                || (!packageName.empty()
+                || (packageName.size() != 0
                     && mSensorPrivacyPolicy->isCameraPrivacyEnabled(packageName));
     }
 
