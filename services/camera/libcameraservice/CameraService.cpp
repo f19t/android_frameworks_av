@@ -2522,7 +2522,9 @@ Status CameraService::connectDeviceImpl(
 bool CameraService::isCameraPrivacyEnabled(const String16& packageName, const std::string& cam_id,
         int callingPid, int callingUid) {
     if (!isAutomotiveDevice()) {
-        return mSensorPrivacyPolicy->isCameraPrivacyEnabled();
+        return mSensorPrivacyPolicy->isCameraPrivacyEnabled()
+                || (!packageName.empty()
+                    && mSensorPrivacyPolicy->isCameraPrivacyEnabled(packageName));
     }
 
     // Automotive privileged client AID_AUTOMOTIVE_EVS using exterior system camera for
@@ -2792,16 +2794,10 @@ Status CameraService::connectHelper(const sp<CALLBACK>& cameraCb, const std::str
             }
         }
 
-        bool isCameraPrivacyEnabled;
-        if (flags::camera_privacy_allowlist()) {
-            // Set camera muting behavior.
-            isCameraPrivacyEnabled =
-                    this->isCameraPrivacyEnabled(toString16(client->getPackageName()), cameraId,
-                                                 clientAttribution.pid, clientAttribution.uid);
-        } else {
-            isCameraPrivacyEnabled =
-                    mSensorPrivacyPolicy->isCameraPrivacyEnabled();
-        }
+        // 无论是否启用 automotive allowlist flag，均按包名查询以支持单应用空白黑画面。
+        bool isCameraPrivacyEnabled =
+                this->isCameraPrivacyEnabled(toString16(client->getPackageName()), cameraId,
+                                             clientAttribution.pid, clientAttribution.uid);
 
         if (client->supportsCameraMute()) {
             client->setCameraMute(
@@ -4452,14 +4448,8 @@ status_t CameraService::BasicClient::handlePermissionResult(
         bool isUidActive =
                 sCameraService->mUidPolicy->isUidActive(getClientUid(), getPackageName());
 
-        bool isCameraPrivacyEnabled;
-        if (flags::camera_privacy_allowlist()) {
-            isCameraPrivacyEnabled = sCameraService->isCameraPrivacyEnabled(
-                    toString16(getPackageName()), std::string(), mCallingPid, getClientUid());
-        } else {
-            isCameraPrivacyEnabled =
-                sCameraService->mSensorPrivacyPolicy->isCameraPrivacyEnabled();
-        }
+        bool isCameraPrivacyEnabled = sCameraService->isCameraPrivacyEnabled(
+                toString16(getPackageName()), std::string(), mCallingPid, getClientUid());
         // We don't want to return EACCESS if the CameraPrivacy is enabled.
         // We prefer to successfully open the camera and perform camera muting
         // or blocking in connectHelper as handleAppOpMode can be called before the
@@ -4700,14 +4690,8 @@ void CameraService::BasicClient::opChanged(int32_t op, const String16&) {
         procState = getUidProcessState(uid);
         bool isUidVisible = (procState <= ActivityManager::PROCESS_STATE_BOUND_TOP);
 
-        bool isCameraPrivacyEnabled;
-        if (flags::camera_privacy_allowlist()) {
-            isCameraPrivacyEnabled = sCameraService->isCameraPrivacyEnabled(
-                    toString16(getPackageName()), std::string(), mCallingPid, getClientUid());
-        } else {
-            isCameraPrivacyEnabled =
-                sCameraService->mSensorPrivacyPolicy->isCameraPrivacyEnabled();
-        }
+        bool isCameraPrivacyEnabled = sCameraService->isCameraPrivacyEnabled(
+                toString16(getPackageName()), std::string(), mCallingPid, getClientUid());
 
         ALOGI("Camera %s: Access for \"%s\" has been restricted, isUidTrusted %d, isUidActive %d"
               " isUidVisible %d, isCameraPrivacyEnabled %d procState %d",
